@@ -125,6 +125,20 @@
   .fw{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border:1px solid var(--border);border-radius:10px;background:#fff;font-weight:600;color:var(--navy);box-shadow:var(--shadow-sm)}
   .fw svg{width:16px;height:16px;color:var(--blue)}
 
+  /* interactive exposure checker */
+  .expose{background:linear-gradient(180deg,#fff, #f7f9fc)}
+  .expose-card{max-width:760px;margin:0 auto;background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:clamp(26px,4vw,40px);text-align:center}
+  .tog-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .tog{border:1px solid var(--border);background:#fff;color:var(--navy);padding:10px 18px;border-radius:999px;font-family:var(--font);font-weight:600;font-size:.95rem;cursor:pointer;transition:all .15s ease}
+  .tog:hover{border-color:var(--blue-600)}
+  .tog[aria-pressed="true"]{background:var(--blue);color:#fff;border-color:var(--blue);box-shadow:0 6px 14px rgba(4,78,159,.25)}
+  .meter{display:flex;gap:8px;max-width:480px;margin:26px auto 22px}
+  .meter .seg{flex:1;height:14px;border-radius:7px;background:#f3dede;transition:background .25s ease}
+  .meter .seg.on{background:var(--blue)}
+  .readout{font-size:clamp(1.05rem,2vw,1.35rem);color:var(--navy);font-weight:600;margin:0;min-height:2.4em}
+  .readout .pct{color:#c0392b;font-weight:800}
+  .readout.full{color:#0a7d33}
+
   .faq-list{max-width:820px}
   details.faq{border:1px solid var(--border);border-radius:var(--radius-sm);background:#fff;margin-bottom:14px;overflow:hidden}
   details.faq summary{list-style:none;cursor:pointer;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
@@ -263,6 +277,30 @@
         <div class="stat reveal"><div class="num">62%</div><p class="desc">of breaches involved the human element.</p><p class="src">Source: Verizon 2026 Data Breach Investigations Report, p. 12.</p></div>
         <div class="stat reveal"><div class="num">~40%</div><p class="desc">higher failure rate on phone-based simulations than email, so email-only testing hides your weakest channel.</p><p class="src">Source: Verizon 2026 Data Breach Investigations Report, p. 50.</p></div>
         <div class="stat reveal"><div class="num">92% / 80%</div><p class="desc">up to 92% higher phishing reporting and 80% less phishing dwell time in the first 90 days.</p><p class="src">Keepnet customer results.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INTERACTIVE: exposure checker -->
+  <section class="expose" id="expose" aria-labelledby="exp-title">
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <span class="eyebrow">Test yourself in 5 seconds</span>
+        <h2 id="exp-title">How exposed are you?</h2>
+        <p>Select the channels you simulate today. See the blind spots an attacker can still use.</p>
+      </div>
+      <div class="expose-card reveal">
+        <div class="tog-row" role="group" aria-label="Channels you currently test">
+          <button type="button" class="tog" aria-pressed="true" data-ch="Email">Email</button>
+          <button type="button" class="tog" aria-pressed="false" data-ch="Voice">Voice</button>
+          <button type="button" class="tog" aria-pressed="false" data-ch="SMS">SMS</button>
+          <button type="button" class="tog" aria-pressed="false" data-ch="QR">QR</button>
+          <button type="button" class="tog" aria-pressed="false" data-ch="Deepfake">Deepfake</button>
+        </div>
+        <div class="meter" aria-hidden="true">
+          <span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span>
+        </div>
+        <p class="readout" id="exp-readout" aria-live="polite"></p>
       </div>
     </div>
   </section>
@@ -475,6 +513,32 @@
 </script>
 
 <script>
+  // Interactive exposure checker
+  (function(){
+    var togs=[].slice.call(document.querySelectorAll('.expose .tog'));
+    var segs=[].slice.call(document.querySelectorAll('.expose .seg'));
+    var out=document.getElementById('exp-readout');
+    if(!togs.length||!out) return;
+    function update(){
+      var on=togs.filter(function(t){return t.getAttribute('aria-pressed')==='true';});
+      var off=togs.filter(function(t){return t.getAttribute('aria-pressed')!=='true';});
+      var n=on.length, pctBlind=Math.round((off.length/togs.length)*100);
+      segs.forEach(function(s,i){ s.classList.toggle('on', i<n); });
+      if(n===togs.length){
+        out.className='readout full';
+        out.innerHTML='Full coverage. You simulate every channel attackers use.';
+      } else if(n===0){
+        out.className='readout';
+        out.innerHTML='Select at least one channel. Attackers use all five.';
+      } else {
+        out.className='readout';
+        out.innerHTML='You test <strong>'+n+' of '+togs.length+'</strong> channels. Blind to <span class="pct">'+pctBlind+'%</span> of attack channels: '+off.map(function(t){return t.getAttribute('data-ch');}).join(', ')+'.';
+      }
+    }
+    togs.forEach(function(t){ t.addEventListener('click',function(){ t.setAttribute('aria-pressed', t.getAttribute('aria-pressed')==='true'?'false':'true'); update(); }); });
+    update();
+  })();
+
   (function(){
     var els=document.querySelectorAll('.reveal');
     if(!('IntersectionObserver' in window)||window.matchMedia('(prefers-reduced-motion: reduce)').matches){els.forEach(function(e){e.classList.add('in')});return;}
