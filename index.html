@@ -138,6 +138,17 @@
   .readout{font-size:clamp(1.05rem,2vw,1.35rem);color:var(--navy);font-weight:600;margin:0;min-height:2.4em}
   .readout .pct{color:#c0392b;font-weight:800}
   .readout.full{color:#0a7d33}
+  .ex-step{margin-bottom:18px}
+  .ex-label{display:block;font-size:.8rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  .emp-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .emp{border:1px solid var(--border);background:#fff;color:var(--navy);padding:9px 16px;border-radius:10px;font-family:var(--font);font-weight:600;cursor:pointer;transition:all .15s ease}
+  .emp:hover{border-color:var(--blue-600)}
+  .emp[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .lead{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:22px}
+  .lead input{flex:1;min-width:220px;max-width:340px;padding:.85rem 1rem;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:1rem;color:var(--navy)}
+  .lead-done{margin-top:18px;font-weight:600;color:var(--navy)}
+  .lead-done a{margin-left:6px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
 
   .faq-list{max-width:820px}
   details.faq{border:1px solid var(--border);border-radius:var(--radius-sm);background:#fff;margin-bottom:14px;overflow:hidden}
@@ -290,17 +301,36 @@
         <p>Select the channels you simulate today. See the blind spots an attacker can still use.</p>
       </div>
       <div class="expose-card reveal">
-        <div class="tog-row" role="group" aria-label="Channels you currently test">
-          <button type="button" class="tog" aria-pressed="true" data-ch="Email">Email</button>
-          <button type="button" class="tog" aria-pressed="false" data-ch="Voice">Voice</button>
-          <button type="button" class="tog" aria-pressed="false" data-ch="SMS">SMS</button>
-          <button type="button" class="tog" aria-pressed="false" data-ch="QR">QR</button>
-          <button type="button" class="tog" aria-pressed="false" data-ch="Deepfake">Deepfake</button>
+        <div class="ex-step">
+          <span class="ex-label">1. Channels you test today</span>
+          <div class="tog-row" role="group" aria-label="Channels you currently test">
+            <button type="button" class="tog" aria-pressed="true" data-ch="Email">Email</button>
+            <button type="button" class="tog" aria-pressed="false" data-ch="Voice">Voice</button>
+            <button type="button" class="tog" aria-pressed="false" data-ch="SMS">SMS</button>
+            <button type="button" class="tog" aria-pressed="false" data-ch="QR">QR</button>
+            <button type="button" class="tog" aria-pressed="false" data-ch="Deepfake">Deepfake</button>
+          </div>
+        </div>
+        <div class="ex-step">
+          <span class="ex-label">2. How many employees?</span>
+          <div class="emp-row" role="group" aria-label="Number of employees">
+            <button type="button" class="emp" data-n="100">100</button>
+            <button type="button" class="emp" data-n="500" aria-pressed="true">500</button>
+            <button type="button" class="emp" data-n="1000">1,000</button>
+            <button type="button" class="emp" data-n="5000">5,000</button>
+            <button type="button" class="emp" data-n="10000">10,000</button>
+          </div>
         </div>
         <div class="meter" aria-hidden="true">
           <span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span>
         </div>
         <p class="readout" id="exp-readout" aria-live="polite"></p>
+        <form class="lead" id="exp-lead" novalidate>
+          <label class="sr-only" for="exp-email">Work email</label>
+          <input type="email" id="exp-email" name="email" placeholder="you@company.com" required autocomplete="email">
+          <button type="submit" class="btn btn-primary">Get my risk report</button>
+        </form>
+        <p class="lead-done" id="exp-done" hidden></p>
       </div>
     </div>
   </section>
@@ -513,29 +543,47 @@
 </script>
 
 <script>
-  // Interactive exposure checker
+  // Interactive exposure checker (channels + employees + report)
   (function(){
     var togs=[].slice.call(document.querySelectorAll('.expose .tog'));
+    var emps=[].slice.call(document.querySelectorAll('.expose .emp'));
     var segs=[].slice.call(document.querySelectorAll('.expose .seg'));
     var out=document.getElementById('exp-readout');
+    var form=document.getElementById('exp-lead');
+    var done=document.getElementById('exp-done');
     if(!togs.length||!out) return;
+    var EMAIL_RATE=0.014; // 1.4% median email failure, Verizon 2026 DBIR
+    function fmt(n){ return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,','); }
+    function emp(){ var a=emps.filter(function(e){return e.getAttribute('aria-pressed')==='true';})[0]; return a?parseInt(a.getAttribute('data-n'),10):500; }
     function update(){
       var on=togs.filter(function(t){return t.getAttribute('aria-pressed')==='true';});
       var off=togs.filter(function(t){return t.getAttribute('aria-pressed')!=='true';});
-      var n=on.length, pctBlind=Math.round((off.length/togs.length)*100);
+      var n=on.length, pctBlind=Math.round((off.length/togs.length)*100), e=emp();
+      var clickers=Math.max(1,Math.round(e*EMAIL_RATE));
       segs.forEach(function(s,i){ s.classList.toggle('on', i<n); });
-      if(n===togs.length){
-        out.className='readout full';
-        out.innerHTML='Full coverage. You simulate every channel attackers use.';
-      } else if(n===0){
+      if(n===0){
         out.className='readout';
-        out.innerHTML='Select at least one channel. Attackers use all five.';
+        out.innerHTML='Pick at least one channel. Attackers use all five.';
+      } else if(n===togs.length){
+        out.className='readout full';
+        out.innerHTML='You test all five channels, that is strong coverage. With '+fmt(e)+' employees, Keepnet keeps this risk trending down and gives you one score to report.';
       } else {
         out.className='readout';
-        out.innerHTML='You test <strong>'+n+' of '+togs.length+'</strong> channels. Blind to <span class="pct">'+pctBlind+'%</span> of attack channels: '+off.map(function(t){return t.getAttribute('data-ch');}).join(', ')+'.';
+        out.innerHTML='With '+fmt(e)+' employees, one realistic phishing email could fool about <strong>'+fmt(clickers)+'</strong> of them (1.4% median email failure rate, Verizon 2026 DBIR). You are blind on <span class="pct">'+pctBlind+'%</span> of channels: '+off.map(function(t){return t.getAttribute('data-ch');}).join(', ')+', where failure rates run even higher.';
       }
     }
     togs.forEach(function(t){ t.addEventListener('click',function(){ t.setAttribute('aria-pressed', t.getAttribute('aria-pressed')==='true'?'false':'true'); update(); }); });
+    emps.forEach(function(el){ el.addEventListener('click',function(){ emps.forEach(function(x){x.setAttribute('aria-pressed','false');}); el.setAttribute('aria-pressed','true'); update(); }); });
+    if(form){
+      form.addEventListener('submit',function(ev){
+        ev.preventDefault();
+        var email=document.getElementById('exp-email');
+        if(!email.value || email.value.indexOf('@')<1){ email.focus(); return; }
+        form.hidden=true;
+        done.hidden=false;
+        done.innerHTML='Thanks. In the live version your tailored human risk report is generated here and sent to your inbox. See it now: <a href="#demo">Book a 30-minute demo</a>';
+      });
+    }
     update();
   })();
 
